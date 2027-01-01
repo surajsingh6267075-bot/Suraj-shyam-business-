@@ -1,59 +1,218 @@
+
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Suraj Shyam Business Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #080808;
-  color: white;
-  padding: 20px;
-}
-header {
-  text-align: center;
-  color: #d6ad55;
-  padding: 25px 0;
-}
-h1 { margin-bottom: 8px; }
-.subtitle { color: #aaa; }
-.card {
-  background: #171717;
-  border: 1px solid #aa873d;
-  border-radius: 12px;
-  padding: 20px;
-  margin: 15px 0;
-}
-.card h2 { color: #d6ad55; }
-button {
-  background: #d6ad55;
-  color: black;
-  border: 0;
-  padding: 12px 20px;
-  border-radius: 8px;
-  font-weight: bold;
-}
+*{box-sizing:border-box}
+body{margin:0;background:#101010;color:#fff;font-family:Arial,sans-serif}
+header{background:#171717;padding:20px;border-bottom:2px solid #d4af37}
+h1{color:#d4af37;margin:0;font-size:23px}
+small{color:#bbb}
+main{max-width:900px;margin:auto;padding:18px}
+.card{background:#1d1d1d;border:1px solid #393020;border-radius:12px;padding:16px;margin:12px 0}
+input,select,button{width:100%;padding:13px;margin:7px 0;border-radius:7px;border:1px solid #555;font-size:15px}
+input,select{background:#292929;color:white}
+button{background:#d4af37;color:#111;font-weight:bold;border:0;cursor:pointer}
+button.secondary{background:#333;color:#fff}
+nav{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+nav button{font-size:13px}
+.hidden{display:none}
+.gold{color:#d4af37}
+.item{padding:12px;border-bottom:1px solid #444;overflow-wrap:anywhere}
+.item button{width:auto;padding:8px 12px}
+#message{color:#d4af37;min-height:20px}
 </style>
 </head>
 <body>
 <header>
-  <h1>SURAJ SHYAM</h1>
-  <div class="subtitle">LEARN • GROW • LEAD</div>
-  <p>Business Management Dashboard</p>
+<h1>SURAJ SHYAM</h1>
+<small>LEARN • GROW • LEAD | Business Dashboard</small>
 </header>
 
+<main>
+<section id="login" class="card">
+<h2 class="gold">Admin Login</h2>
+<input id="email" type="email" placeholder="Admin email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="loginAdmin()">Login</button>
+<p id="message"></p>
+</section>
+
+<section id="app" class="hidden">
 <div class="card">
-  <h2>Welcome Suraj!</h2>
-  आपका Business Dashboard तैयार हो रहा है।
+<h2 class="gold">Welcome to Dashboard</h2>
+<p>Manage your business records here.</p>
+<button class="secondary" onclick="logoutAdmin()">Logout</button>
 </div>
 
-<div class="card"><h2>Leads</h2><p>Manage Your Leads</p></div>
-<div class="card"><h2>Customers</h2><p>Manage Your Customers</p></div>
-<div class="card"><h2>Referrals</h2><p>Manage Your Referrals</p></div>
-<div class="card"><h2>Follow-ups</h2><p>Manage Your Follow-ups</p></div>
-<div class="card"><h2>Income & Expenses</h2><p>Manage Your Business Finance</p></div>
-<div class="card"><h2>Business Reports</h2><p>View Your Business Progress</p></div>
+<nav>
+<button onclick="showPage('leads')">Leads</button>
+<button onclick="showPage('customers')">Customers</button>
+<button onclick="showPage('referrals')">Referrals</button>
+<button onclick="showPage('followups')">Follow-ups</button>
+<button onclick="showPage('transactions')">Income / Expense</button>
+</nav>
+
+<div class="card">
+<h2 id="pageTitle" class="gold">Leads</h2>
+<div id="formArea"></div>
+<button onclick="saveRecord()">Save Record</button>
+<p id="status"></p>
+</div>
+
+<div class="card">
+<h3>Saved Records</h3>
+<div id="records">Loading...</div>
+</div>
+</section>
+</main>
+
+<script>
+// Add your Supabase project details below.
+const SUPABASE_URL = "https://qqvabfihwxtsrpwvxsig.supabase.co";
+const SUPABASE_ANON_KEY = "PASTE_YOUR_PUBLIC_ANON_KEY_HERE"; 
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxdmFiZmlod3h0c3Jwd3Z4c2lnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg3NzAxNTcsImV4cCI6MjExNDM0NjE1N30.tTm5IXSlB6nNVQX-sS9RHXGbCPVdlaVgIDWK4FujE54
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let currentUser = null;
+let currentPage = "leads";
+
+const fields = {
+leads: [
+["name","Name","text"],["mobile","Mobile","text"],
+["city","City","text"],["interest","Interest","text"],
+["status","Status","select","New,Contacted,Interested,Joined,Not Interested"],
+["notes","Notes","text"]
+],
+customers: [
+["name","Customer Name","text"],["mobile","Mobile","text"],
+["address","Address","text"]
+],
+referrals: [
+["name","Referral Name","text"],["mobile","Mobile","text"],
+["referred_by","Referred By","text"],
+["status","Status","select","New,Contacted,Joined"]
+],
+followups: [
+["person_name","Person Name","text"],["followup_date","Follow-up Date","date"],
+["notes","Notes","text"],
+["status","Status","select","Pending,Completed"]
+],
+transactions: [
+["type","Type","select","Income,Expense"],
+["amount","Amount","number"],["description","Description","text"],
+["transaction_date","Date","date"]
+]
+};
+
+async function loginAdmin(){
+ const email=document.getElementById("email").value.trim();
+ const password=document.getElementById("password").value;
+ const msg=document.getElementById("message");
+ msg.textContent="Logging in...";
+ const {data,error}=await db.auth.signInWithPassword({email,password});
+ if(error){msg.textContent=error.message;return;}
+ currentUser=data.user;
+ document.getElementById("login").classList.add("hidden");
+ document.getElementById("app").classList.remove("hidden");
+ showPage("leads");
+}
+
+async function logoutAdmin(){
+ await db.auth.signOut();
+ currentUser=null;
+ document.getElementById("app").classList.add("hidden");
+ document.getElementById("login").classList.remove("hidden");
+}
+
+function showPage(page){
+ currentPage=page;
+ document.getElementById("pageTitle").textContent=page.toUpperCase();
+ const area=document.getElementById("formArea");
+ area.innerHTML="";
+ fields[page].forEach(f=>{
+  let el;
+  if(f[2]==="select"){
+   el=document.createElement("select");
+   f[3].split(",").forEach(v=>{
+    const opt=document.createElement("option");
+    opt.value=v;opt.textContent=v;el.appendChild(opt);
+   });
+  }else{
+   el=document.createElement("input");
+   el.type=f[2];
+   el.placeholder=f[1];
+  }
+  el.id="field_"+f[0];
+  el.setAttribute("aria-label",f[1]);
+  area.appendChild(el);
+ });
+ loadRecords();
+}
+
+async function saveRecord(){
+ if(!currentUser)return;
+ const record={owner_id:currentUser.id};
+ fields[currentPage].forEach(f=>{
+  record[f[0]]=document.getElementById("field_"+f[0]).value.trim();
+ });
+ if(currentPage==="transactions")record.amount=Number(record.amount);
+ const {error}=await db.from(currentPage).insert(record);
+ const status=document.getElementById("status");
+ if(error){status.textContent="Error: "+error.message;return;}
+ status.textContent="Record saved successfully!";
+ fields[currentPage].forEach(f=>{
+  document.getElementById("field_"+f[0]).value="";
+ });
+ loadRecords();
+}
+
+function safe(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+async function loadRecords(){
+ const area=document.getElementById("records");
+ area.textContent="Loading...";
+ const {data,error}=await db.from(currentPage)
+  .select("*").order("created_at",{ascending:false});
+ if(error){area.textContent="Error: "+error.message;return;}
+ area.innerHTML="";
+ if(!data.length){area.textContent="No records yet.";return;}
+ data.forEach(row=>{
+  const div=document.createElement("div");
+  div.className="item";
+  const details=fields[currentPage]
+   .map(f=>`<b>${safe(f[1])}:</b> ${safe(row[f[0]])}`)
+   .join("<br>");
+  div.innerHTML=details+
+   `<br><button class="secondary" data-id="${safe(row.id)}">Delete</button>`;
+  div.querySelector("button").onclick=()=>deleteRecord(row.id);
+  area.appendChild(div);
+ });
+}
+
+async function deleteRecord(id){
+ if(!confirm("Delete this record?"))return;
+ const {error}=await db.from(currentPage).delete().eq("id",id);
+ if(error){document.getElementById("status").textContent=error.message;return;}
+ loadRecords();
+}
+
+db.auth.getSession().then(({data})=>{
+ if(data.session){
+  currentUser=data.session.user;
+  document.getElementById("login").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  showPage("leads");
+ }
+});
+</script>
 </body>
 </html>
